@@ -6,7 +6,7 @@ set -eux
 # source tree, and installs it to the bin directory of `rust_crubit_root`
 # (see flags.macos.gn).
 
-_root_dir="$(dirname "$(greadlink -f "$0")")"
+_root_dir="$(dirname "$($(command -v greadlink || echo readlink) -f "$0")")"
 _src_dir="$_root_dir/build/src"
 _rust_dir="$_src_dir/third_party/rust-toolchain"
 _crubit_root="$_rust_dir/crubit"

@@ -160,8 +160,9 @@ still be set when creating a notarized package.
 
 ### Building on Linux
 
-The macOS app can also be built on a Linux x86-64 PC, so that a Mac is only needed for
-testing, signing and packaging:
+A test build of the macOS app can also be made on a Linux x86-64 PC, to check that
+patches apply and compile without keeping a Mac busy for hours. It is not a
+replacement for the release build:
 
 ```sh
 UCM_SDK_TARBALL=~/macos-sdk-26.5.tar.xz ./build_linux.sh arm64

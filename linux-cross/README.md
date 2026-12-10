@@ -1,13 +1,16 @@
 # Building on Linux
 
-Build the macOS `Chromium.app` on a Linux x86-64 PC.
+Build a test version of the macOS `Chromium.app` on a Linux x86-64 PC.
 
 **Why:** a full build keeps a Mac busy for hours. With this, patches can be updated and
 compiled on any Linux PC, and the Mac is only needed for a few minutes at the end, to
-test the result.
+run the result.
 
-**Status:** tested on CachyOS (Arch Linux), building arm64. Signing, notarization and
-the `.dmg` still need a Mac; releases are still built by CI on macOS.
+**What it is for:** checking that patches apply, that the code compiles, and that the
+browser runs. It is not for releases: those are still built, signed and notarized by CI
+on macOS.
+
+**Status:** tested on CachyOS (Arch Linux), building arm64.
 
 ## How it works
 
@@ -76,8 +79,9 @@ Pruning, patches, domain substitution and the GN flags are the same as in `build
 ## Useful options
 
 - **Fast build.** `UCM_FAST=1` turns off ThinLTO, PGO and symbols
-  (`args.fast.gn`). Good for checking that patches compile and the app starts. Without
-  it, the build uses the same optimization flags as releases.
+  (`args.fast.gn`). This is the profile for day-to-day patch work. Without it, the
+  build uses the same optimization flags as releases, which takes longer and is only
+  needed to check that an update also builds in that configuration.
 - **One stage at a time.** `./build_linux.sh arm64 build` reruns only the compile.
   The stages are `prepare`, `toolchain`, `configure`, `build` and `package`. `prepare`
   resets `build/src`, so run `toolchain` again after it.
@@ -90,10 +94,12 @@ source with `./retrieve_and_unpack_resource.py -g arm64` (quilt needs nothing mo
 
 ## Differences from a CI build
 
+None of these matter for a test build:
+
+- No signing beyond the linker's ad-hoc signature, no notarization and no `.dmg`.
 - No dSYM files are produced. The binaries are stripped as usual.
 - No Metal compiler: ANGLE compiles its internal shaders at run time instead of
   shipping them precompiled.
-- The app only has the linker's ad-hoc signature until it is signed on a Mac.
 - If the LLVM release's `lld` cannot start on your distribution (it needs an old
   libicu), the distribution's `lld` of the same major version is used instead.
 

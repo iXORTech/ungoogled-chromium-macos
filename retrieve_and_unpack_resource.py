@@ -347,14 +347,156 @@ def _retrieve_generic(target_cpu: str, clone: bool) -> None:
         _retrieve_and_unpack(MAIN_REPO / "downloads.ini")
 
 
-def _host_architecture() -> str:
+def _host_platform() -> tuple[str, str]:
+    """Return (host_os, host_arch): ("mac", "arm64"|"x86_64") or ("linux", "x86_64")."""
+    host_os = platform.system()
     host_arch = platform.machine()
-    if host_arch not in ("arm64", "x86_64"):
-        raise RuntimeError(f"Unsupported macOS host architecture: {host_arch}")
-    return host_arch
+    if host_os == "Darwin" and host_arch in ("arm64", "x86_64"):
+        return "mac", host_arch
+    if host_os == "Linux" and host_arch == "x86_64":
+        return "linux", host_arch
+    raise RuntimeError(f"Unsupported build host: {host_os} {host_arch}")
+
+
+def _host_architecture() -> str:
+    return _host_platform()[1]
+
+
+def _lld_version(ld_lld: Path | str) -> str | None:
+    """Return the `LLD x.y.z` line of ld.lld --version, or None if it cannot run."""
+    result = subprocess.run([str(ld_lld), "--version"], check=False,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip()
+
+
+def _use_host_lld_if_needed(llvm_bin_dir: Path, llvm_major: str) -> None:
+    """Replace the release's lld with the host's when the release's cannot load.
+
+    The upstream LLVM Linux release is built on Ubuntu 22.04 and its lld links
+    libicu*.so.70 (via a bundled libxml2), which newer distributions lack.
+    ld.lld, ld64.lld and lld-link are symlinks to lld, and lld picks its
+    flavor from argv[0], so replacing lld covers all of them.
+    """
+    if _lld_version(llvm_bin_dir / "ld.lld") is not None:
+        return
+    host_lld = shutil.which("lld")
+    host_version = _lld_version(shutil.which("ld.lld") or "ld.lld")
+    if host_lld is None or host_version is None or not host_version.startswith(f"LLD {llvm_major}."):
+        raise RuntimeError(
+            f"The LLVM release's lld cannot run on this host and no LLD {llvm_major}.x "
+            f"was found in PATH (found: {host_version}); install your distribution's lld")
+    LOGGER.warning("The LLVM release's lld cannot run here; using %s (%s)", host_lld, host_version)
+    _replace_symlink(Path(host_lld).resolve(), llvm_bin_dir / "lld")
+
+
+def _link_host_gperf() -> None:
+    """Blink runs //third_party/gperf/cipd/bin/gperf on non-Mac hosts (a CIPD
+    prebuilt that is not fetched); on macOS it uses Xcode's gperf instead."""
+    gperf = shutil.which("gperf")
+    if gperf is None:
+        raise RuntimeError("gperf is required but was not found in PATH")
+    gperf_bin_dir = SRC_DIR / "third_party" / "gperf" / "cipd" / "bin"
+    gperf_bin_dir.mkdir(parents=True, exist_ok=True)
+    _replace_symlink(Path(gperf), gperf_bin_dir / "gperf")
+
+
+def _retrieve_platform_specific_linux(target_cpu: str) -> None:
+    """Linux x86-64 host toolchain for a macOS target (cross build)."""
+    third_party = SRC_DIR / "third_party"
+    llvm_dir = third_party / "llvm-build" / "Release+Asserts"
+    runtime_src = third_party / "llvm-build" / "macos-runtime-src"
+    rust_dir = third_party / "rust-toolchain"
+    mig_bin_dir = third_party / "mig" / "bin"
+
+    for path in (llvm_dir, runtime_src, rust_dir, third_party / "node" / "linux", mig_bin_dir):
+        _remove(path)
+    llvm_dir.mkdir(parents=True, exist_ok=True)
+    # The extractor only creates the last component of an output path.
+    (rust_dir / "crubit" / "lib" / "third_party").mkdir(parents=True, exist_ok=True)
+    (third_party / "node" / "linux").mkdir(parents=True, exist_ok=True)
+
+    _retrieve_and_unpack(ROOT_DIR / "downloads-linux-x86-64.ini")
+    # The host toolchain is Linux, so the macOS target's Rust std is always needed.
+    _retrieve_and_unpack(
+        ROOT_DIR / ("downloads-arm64-rustlib.ini" if target_cpu == "arm64"
+                    else "downloads-x86-64-rustlib.ini"))
+
+    # The Linux LLVM release lacks the macOS compiler-rt; take it from the
+    # macOS LLVM tarball (it is target-only, so the host does not matter).
+    runtimes = sorted(runtime_src.glob("lib/clang/*/lib/darwin"))
+    if len(runtimes) != 1:
+        raise RuntimeError(f"Expected one macOS compiler-rt in {runtime_src}, found {runtimes}")
+    darwin_runtime = llvm_dir / runtimes[0].relative_to(runtime_src)
+    if not darwin_runtime.parent.parent.is_dir():
+        raise RuntimeError(f"Clang resource directory version mismatch: {darwin_runtime}")
+    shutil.copytree(runtimes[0], darwin_runtime, symlinks=True)
+    _remove(runtime_src)
+
+    rust_name = "x86_64-unknown-linux-gnu"
+    rust_bin_dir = rust_dir / "bin"
+    rust_lib_dir = rust_dir / f"rust-std-{rust_name}" / "lib" / "rustlib" / rust_name / "lib"
+    rustc_lib_dir = rust_dir / "rustc" / "lib" / "rustlib" / rust_name / "lib"
+
+    rust_bin_dir.mkdir(parents=True, exist_ok=True)
+    (rust_dir / "lib").mkdir(parents=True, exist_ok=True)
+    (rust_bin_dir / "rustc").symlink_to(rust_dir / "rustc" / "bin" / "rustc")
+    (rust_bin_dir / "cargo").symlink_to(rust_dir / "cargo" / "bin" / "cargo")
+    (rust_bin_dir / "rustfmt").symlink_to(
+        rust_dir / "rustfmt-preview" / "bin" / "rustfmt")
+    rustc_lib_dir.symlink_to(rust_lib_dir)
+    (rust_dir / "rustfmt-preview" / "lib").symlink_to(rust_dir / "rustc" / "lib")
+    # Crubit uses rust_sysroot (i.e. the root of the Rust toolchain) as sysroot.
+    (rust_dir / "lib" / "rustlib").symlink_to(rust_dir / "rustc" / "lib" / "rustlib")
+
+    rustc_dev_lib_dir = rust_dir / "rustc-dev" / "lib" / "rustlib" / rust_name / "lib"
+    for rustc_dev_lib in rustc_dev_lib_dir.iterdir():
+        rustc_dev_lib.rename(rust_lib_dir / rustc_dev_lib.name)
+
+    # Install libLLVM to the host sysroot like the llvm-tools component does.
+    # The Linux nightly ships it as libLLVM.so.<ver>; rustc itself loads the
+    # copy in rustc/lib through its $ORIGIN rpath.
+    libllvms = sorted((rust_dir / "llvm-tools-preview" / "lib" / "rustlib" / rust_name /
+                       "lib").glob("libLLVM*"))
+    if libllvms:
+        for libllvm in libllvms:
+            libllvm.rename(rust_lib_dir / libllvm.name)
+    else:
+        libllvms = sorted((rust_dir / "rustc" / "lib").glob("libLLVM*"))
+        if not libllvms:
+            raise RuntimeError("libLLVM not found in the Rust toolchain")
+        for libllvm in libllvms:
+            _replace_symlink(libllvm, rust_lib_dir / libllvm.name)
+
+    llvm_bin_dir = llvm_dir / "bin"
+    (llvm_bin_dir / "install_name_tool").symlink_to(
+        llvm_bin_dir / "llvm-install-name-tool")
+    _use_host_lld_if_needed(llvm_bin_dir, darwin_runtime.parent.parent.name)
+
+    go_binary = shutil.which("go")
+    if go_binary is None:
+        raise RuntimeError("The Go executable is required but was not found in PATH")
+    dawn_go_bin_dir = third_party / "dawn" / "tools" / "golang" / "linux-amd64" / "bin"
+    dawn_go_bin_dir.mkdir(parents=True, exist_ok=True)
+    _replace_symlink(Path(go_binary), dawn_go_bin_dir / "go")
+    _link_host_gperf()
+
+    # crashpad's BUILD.gn runs //third_party/mig/bin/{mig,migcom} on Linux hosts.
+    # linux-cross/setup_tools.sh builds them.
+    mig_prefix = Path(os.environ.get(
+        "UCM_TOOLS", Path.home() / ".local" / "opt" / "ucm-tools")) / "mig" / "bin"
+    mig_bin_dir.mkdir(parents=True, exist_ok=True)
+    for tool in ("mig", "migcom"):
+        if not (mig_prefix / tool).is_file():
+            raise RuntimeError(f"{mig_prefix / tool} not found; run linux-cross/setup_tools.sh")
+        shutil.copy2(mig_prefix / tool, mig_bin_dir / tool)
 
 
 def _retrieve_platform_specific(target_cpu: str) -> None:
+    if _host_platform()[0] == "linux":
+        _retrieve_platform_specific_linux(target_cpu)
+        return
     host_arch = _host_architecture()
 
     _remove(SRC_DIR / "third_party" / "llvm-build" / "Release+Asserts")

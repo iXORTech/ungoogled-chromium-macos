@@ -122,7 +122,8 @@ None of these matter for a test build:
 - If the LLVM release's `lld` cannot start on your distribution (it needs an old
   libicu), the distribution's `lld` of the same major version is used instead.
 - `bindgen` is built without two Linux-only downloads that `tools/rust/build_bindgen.py`
- [^17] makes: `ncursesw` (blocked by domain substitution, unused since LLVM 19) and
+ [^17] makes: `ncursesw` (blocked by domain substitution; `llvm-config --system-libs --link-static`
+  shows that LLVM 23 does not link it) and
   the Debian sysroot.
 
 ## Troubleshooting

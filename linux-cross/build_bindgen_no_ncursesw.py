@@ -4,8 +4,8 @@ or the Debian sysroot.
 
 On Linux hosts build_bindgen.py downloads a static ncursesw from CIPD
 (chrome-infra-packages), whose domain ungoogled-chromium's domain
-substitution has rewritten. ncursesw is not needed with LLVM >= 19: LLVM no
-longer links terminfo (`llvm-config --system-libs --link-static` lists no
+substitution has rewritten. ncursesw is not needed with the LLVM this build uses:
+it does not link terminfo (`llvm-config --system-libs --link-static` lists no
 tinfo/ncurses), and build_bindgen.py only adds -I/-L search paths for it,
 which it skips when the fetch returns None. So skip the fetch; nothing else
 changes and no request is made.

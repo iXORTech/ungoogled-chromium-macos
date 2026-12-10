@@ -374,7 +374,7 @@ def _lld_version(ld_lld: Path | str) -> str | None:
 def _use_host_lld_if_needed(llvm_bin_dir: Path, llvm_major: str) -> None:
     """Replace the release's lld with the host's when the release's cannot load.
 
-    The upstream LLVM Linux release is built on Ubuntu 22.04 and its lld links
+    The lld in the upstream LLVM Linux release links
     libicu*.so.70 (via a bundled libxml2), which newer distributions lack.
     ld.lld, ld64.lld and lld-link are symlinks to lld, and lld picks its
     flavor from argv[0], so replacing lld covers all of them.

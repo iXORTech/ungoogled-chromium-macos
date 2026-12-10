@@ -158,6 +158,17 @@ still be set when creating a notarized package.
 * If the build fails while downloading the Chromium source code, it can be fixed by removing `build/downloads_cache` and re-running the build instructions.
 * If the build fails during source preparation or compilation, it can be fixed by removing `build/src` and re-running the build instructions.
 
+### Building on Linux
+
+The macOS app can also be built on a Linux x86-64 PC, so that a Mac is only needed for
+testing, signing and packaging:
+
+```sh
+UCM_SDK_TARBALL=~/macos-sdk-26.5.tar.xz ./build_linux.sh arm64
+```
+
+See [linux-cross/README.md](linux-cross/README.md) for the setup and how it works.
+
 ## Developer info
 
 ### Updating
@@ -180,6 +191,9 @@ still be set when creating a notarized package.
     `--all` retrieves both the generic Chromium source and platform-specific
     resources. Use `-g` or `-p` to run only the generic or platform-specific
     phase, respectively.
+
+    On Linux, use `./retrieve_and_unpack_resource.py -g arm64`; the rest of this
+    guide works unchanged (see [linux-cross/README.md](linux-cross/README.md)).
 
 3. Update Rust toolchain (if necessary)
     1. Check the `RUST_REVISION` constant in file `src/tools/rust/update_rust.py` in build root.

@@ -1,4 +1,4 @@
-# Appended by build_linux.sh when UCM_FAST=1: a much quicker build for checking
+# Appended by build_linux.py --fast: a much quicker build for checking
 # that patches compile and the app launches. Not release-equivalent.
 use_thin_lto = false
 chrome_pgo_phase = 0

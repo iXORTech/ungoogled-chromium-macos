@@ -165,7 +165,7 @@ patches apply and compile without keeping a Mac busy for hours. It is not a
 replacement for the release build:
 
 ```sh
-UCM_SDK_TARBALL=~/macos-sdk-26.5.tar.xz ./build_linux.sh arm64
+./build_linux.py arm64 --fast --sdk-tarball ~/macos-sdk-26.5.tar.xz
 ```
 
 See [linux-cross/README.md](linux-cross/README.md) for the setup and how it works.

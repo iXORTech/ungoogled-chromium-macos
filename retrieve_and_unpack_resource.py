@@ -483,13 +483,13 @@ def _retrieve_platform_specific_linux(target_cpu: str) -> None:
     _link_host_gperf()
 
     # crashpad's BUILD.gn runs //third_party/mig/bin/{mig,migcom} on Linux hosts.
-    # linux-cross/setup_tools.sh builds them.
+    # linux-cross/setup_tools.py builds them.
     mig_prefix = Path(os.environ.get(
         "UCM_TOOLS", Path.home() / ".local" / "opt" / "ucm-tools")) / "mig" / "bin"
     mig_bin_dir.mkdir(parents=True, exist_ok=True)
     for tool in ("mig", "migcom"):
         if not (mig_prefix / tool).is_file():
-            raise RuntimeError(f"{mig_prefix / tool} not found; run linux-cross/setup_tools.sh")
+            raise RuntimeError(f"{mig_prefix / tool} not found; run linux-cross/setup_tools.py")
         shutil.copy2(mig_prefix / tool, mig_bin_dir / tool)
 
 

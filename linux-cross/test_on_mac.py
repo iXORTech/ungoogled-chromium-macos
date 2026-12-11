@@ -4,7 +4,8 @@
     test_on_mac.py Chromium-arm64-linux-cross.tar.gz [dest_dir]
 
 The app is unpacked into the current directory unless dest_dir is given. It
-starts with a new, temporary profile, so your own profile is not touched.
+starts with a new, temporary profile and a mock keychain, so your own profile
+and keychain are not touched.
 The script then waits: Enter quits the app and deletes the app and the
 profile, Ctrl-C leaves everything in place.
 """
@@ -48,7 +49,9 @@ def main():
     run(binary, "--version")
 
     profile = Path(tempfile.mkdtemp(prefix="ucm-profile-"))
-    command = [str(binary), f"--user-data-dir={profile}"]
+    # The mock keychain keeps test builds away from the "Chromium Safe Storage"
+    # key of the real profile, and avoids a keychain prompt for every new build.
+    command = [str(binary), f"--user-data-dir={profile}", "--use-mock-keychain"]
     print("+ " + " ".join(command), flush=True)
     # Its own session, so that Ctrl-C here does not also stop the browser.
     browser = subprocess.Popen(command, stdin=subprocess.DEVNULL,

@@ -94,7 +94,9 @@ Pruning, patches, domain substitution and the GN flags are the same as in `build
     ./test_on_mac.py Chromium-arm64-linux-cross.tar.gz
     ```
 
-    It unpacks the app, signs it ad hoc and launches it with a temporary profile.
+    It unpacks the app into the current directory, signs it ad hoc and launches it with
+    a temporary profile. Then it waits: Enter quits the app and deletes the app and the
+    profile, Ctrl-C leaves both in place and prints the commands to remove them.
 
 ## Useful options
 

@@ -106,6 +106,16 @@ and `symbol_level`.
 
 `./build_linux.py --help` lists all options and their environment variables.
 
+**Measured** on a Ryzen 7 PRO 4750U (8 cores, 14 GB RAM plus 15 GB swap), arm64, `-j8`:
+
+| Build | Time | Tarball |
+| --- | --- | --- |
+| `--fast` | 8 h 54 min | 160 MB |
+| release flags | 9 h 44 min | 167 MB |
+
+Both ran all 68,568 steps without a failure. The build tree took 46 GB and the
+download cache 3 GB, so keep about 60 GB free.
+
 ## Updating patches on Linux
 
 Follow "Developer info → Updating" in the main README. Only step 2 differs: fetch the

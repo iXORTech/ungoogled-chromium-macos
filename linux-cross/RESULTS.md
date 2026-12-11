@@ -34,6 +34,10 @@ Repo path: ~/ungoogled-chromium-macos-test/ungoogled-chromium-macos (fresh clone
 | 2026-12-10/11 | 6 | `build_linux.py arm64` prepare, toolchain, configure, build, package (-j8, release flags: ThinLTO, PGO phase 2, symbol_level 1) in tmux; build 16:41 -> 02:25 | **ok** on the first attempt: 68568/68568, 0 FAILED, no retry needed for the ThinLTO link | 9h44m (35052 s); whole run 9h52m | build/logs/ninja-arm64-20261210-1641.log |
 | 2026-12-11 | 7 | Inspect and package | Chromium.app 376 MB; main exe arm64 Mach-O; Chromium Framework 241 MiB; build/Chromium-arm64-linux-cross.tar.gz 167 MiB, sha256 1707d15bd6ee5fddb9073a66857311b4b3fb2e4e700011633fcdcd5aae920e23. Disk after the build: build/src 46 GB (out/ 17 GB), download_cache 3.1 GB, SDK store 0.9 GB, tools 47 MB. Not yet run on the Mac | 1s | |
 | 2026-12-10 | B | Checkpoint B: maintainer ran test_on_mac.sh on the MacBook (Apple Silicon) | **passed**: "Runs and works well" | | |
+| 2026-12-11 | - | `export_sdk_from_mac.py` run on the MacBook, tarball compared with the one made by the old shell script | ok: same 49,731 entries (types and sizes), identical `version.plist`; file contents not compared | | |
+| 2026-12-11 | 6 | Chromium 159.0.8154.58 update tested with `build_linux.py arm64 --fast` (-j8, SDK 26.5), 04:39 -> 15:05 | failed twice on patch problems, both fixed in the update branch: `-falloc-token-mode` unknown to LLVM 23 (first compile step), then undefined `enterprise_connectors::CdpActorSessionTracker` at the `Chromium Framework` link after 68,116 of 69,136 steps | about 10h25m | build/logs/ninja-arm64-20261211-0439.log |
+| 2026-12-11 | 6, 7 | `enterprise_cdp_attribution=false`; `configure build package`, remaining 2,513 steps | **ok**: Chromium.app 379 MB, 159.0.8154.58, main exe arm64 Mach-O; tarball 169 MB, sha256 1dc49a99279a004f9d710fa9616d87dd8414486b95028aa150fbcdd812a91d95 | about 30m | build/logs/ninja-arm64-20261211-1511.log |
+| 2026-12-11 | B | Maintainer ran the 159 fast build with `test_on_mac.py` on the MacBook, including the wait/clean-up prompt and `--use-mock-keychain` | **passed**: "Works fine!" | | |
 
 ## Problems and fixes
 
